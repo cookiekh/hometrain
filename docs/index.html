@@ -589,7 +589,8 @@ const cOf=()=>COMBOS.find(x=>x.id===cfg.combo)||COMBOS[0];
 /* 조합 직접 조절: cfg.cx[조합id]={n:[동작별 횟수·초],rounds,rest,tr}. 없으면 기본값 */
 const CDEF=JSON.parse(JSON.stringify(COMBOS));
 function cSync(){if(!cfg.cx||typeof cfg.cx!=='object')cfg.cx={};COMBOS.forEach((x,i)=>{const d=CDEF[i],o=cfg.cx[x.id]||{};
-  x.steps.forEach((st,j)=>{const v=o.n&&+o.n[j];st.n=v>0?v:d.steps[j].n});if(!x.emom){x.rounds=+o.rounds>0?+o.rounds:d.rounds;x.rest=+o.rest>0?+o.rest:d.rest}x.tr=[3,5,8,10].includes(+o.tr)?+o.tr:0})}
+  x.steps.forEach((st,j)=>{const v=o.n&&+o.n[j];st.n=v>0?v:d.steps[j].n});if(!x.emom){x.rounds=+o.rounds>0?+o.rounds:d.rounds;x.rest=+o.rest>0?+o.rest:d.rest}x.tr=[3,5,8,10].includes(+o.tr)?+o.tr:0;
+  let t=d.desc.replace(/\d+초 쉬고 \d+바퀴/,`${x.rest}초 쉬고 ${x.rounds}바퀴`);d.steps.forEach((ds,j)=>{const e=exOf(ds.ex);t=t.replace(`${e.name} ${ds.n}${U(e)}`,`${e.name} ${x.steps[j].n}${U(e)}`)});x.desc=t})}
 const trC=(c,a,b)=>c.tr||trOf(a,b);
 const stOf=e=>e.stages[Math.min((cfg.per[e.id]&&cfg.per[e.id].stage)||0,e.stages.length-1)];
 function cEst(c){if(c.emom)return cfg.prep+c.emom*60;const one=c.steps.reduce((a,st)=>{const e=exOf(st.ex),s=stOf(e);return a+3+(e.type==='hold'?st.n:st.n*(s.d+s.h+s.u+1))},0)+c.steps.reduce((a,st,i)=>a+(i?trC(c,c.steps[i-1].ex,st.ex)-3:0),0);return cfg.prep+c.rounds*one+(c.rounds-1)*c.rest}
