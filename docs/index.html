@@ -179,6 +179,7 @@ body.combo .wrap>section:not(#csec),body.combo #tabs{display:none!important}
 .badge{font-size:12px;background:var(--acc);color:var(--accInk);border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px;font-weight:700}
 .csteps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .csteps span{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:99px;padding:3px 10px 3px 4px;font-size:13px;font-weight:600}
+#cEdit{margin-top:12px}#cEdit h4{margin:10px 0 2px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}#cEdit .mini{flex-wrap:wrap}
 .csteps svg{width:22px;height:22px;color:var(--acc)}.csteps i{color:var(--mute);font-style:normal}
 body:not(.yoga) #ysec{display:none}
 body.yoga .wrap>section:not(#ysec),body.yoga #tabs{display:none!important}
@@ -242,6 +243,7 @@ body.health .wrap>section:not(#hsec),body.health #tabs,body.health #bStart{displ
   <h3>조합 운동 <small>두세 가지를 이어서 자동 진행</small></h3>
   <div class="clist" id="clist"></div>
   <div class="line" id="emRow" style="margin:-2px 4px 4px"><span>EMOM 시간</span><div class="mini" id="emMin"><button data-v="10">10분</button><button data-v="15">15분</button><button data-v="20">20분</button></div></div>
+  <div class="panel" id="cEdit"></div>
   <p class="hnote">각 운동의 템포와 단계는 운동 탭에서 고른 설정을 따라요. 고른 뒤 위의 시작을 누르세요.</p>
 </section>
 <section class="sec" id="ysec">
@@ -584,14 +586,35 @@ const COMBOS=[
 const FLOOR={pushup:1,plank:1},TR_SWITCH=8,TR_SAME=3;
 const trOf=(a,b)=>(!!FLOOR[a])!==(!!FLOOR[b])?TR_SWITCH:TR_SAME;
 const cOf=()=>COMBOS.find(x=>x.id===cfg.combo)||COMBOS[0];
+/* 조합 직접 조절: cfg.cx[조합id]={n:[동작별 횟수·초],rounds,rest,tr}. 없으면 기본값 */
+const CDEF=JSON.parse(JSON.stringify(COMBOS));
+function cSync(){if(!cfg.cx||typeof cfg.cx!=='object')cfg.cx={};COMBOS.forEach((x,i)=>{const d=CDEF[i],o=cfg.cx[x.id]||{};
+  x.steps.forEach((st,j)=>{const v=o.n&&+o.n[j];st.n=v>0?v:d.steps[j].n});if(!x.emom){x.rounds=+o.rounds>0?+o.rounds:d.rounds;x.rest=+o.rest>0?+o.rest:d.rest}x.tr=[3,5,8,10].includes(+o.tr)?+o.tr:0})}
+const trC=(c,a,b)=>c.tr||trOf(a,b);
 const stOf=e=>e.stages[Math.min((cfg.per[e.id]&&cfg.per[e.id].stage)||0,e.stages.length-1)];
-function cEst(c){if(c.emom)return cfg.prep+c.emom*60;const one=c.steps.reduce((a,st)=>{const e=exOf(st.ex),s=stOf(e);return a+3+(e.type==='hold'?st.n:st.n*(s.d+s.h+s.u+1))},0)+c.steps.reduce((a,st,i)=>a+(i?trOf(c.steps[i-1].ex,st.ex)-3:0),0);return cfg.prep+c.rounds*one+(c.rounds-1)*c.rest}
+function cEst(c){if(c.emom)return cfg.prep+c.emom*60;const one=c.steps.reduce((a,st)=>{const e=exOf(st.ex),s=stOf(e);return a+3+(e.type==='hold'?st.n:st.n*(s.d+s.h+s.u+1))},0)+c.steps.reduce((a,st,i)=>a+(i?trC(c,c.steps[i-1].ex,st.ex)-3:0),0);return cfg.prep+c.rounds*one+(c.rounds-1)*c.rest}
 const emRow=$('emRow');
 function emSet(){const x=COMBOS.find(y=>y.id==='emom');x.emom=cfg.em||10;x.name=`하체 EMOM ${x.emom}분`}
-function renderCombo(){emSet();const c=cOf();document.querySelectorAll('#emMin button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===(cfg.em||10)));
+function cEditUI(c){const isE=!!c.emom,stp=(a,v,lab,j)=>`<div class="step"><button data-a="${a}" data-j="${j??''}" data-d="-1" aria-label="${lab} 줄이기">−</button><output class="num">${v}</output><button data-a="${a}" data-j="${j??''}" data-d="1" aria-label="${lab} 늘리기">+</button></div>`;
+  const mini=(a,list,cur)=>`<div class="mini">${list.map(([v,t])=>`<button data-a="${a}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
+  $('cEdit').innerHTML=`<h4>${esc(c.name)} 바꾸기<button class="btn3" data-a="reset">기본값으로</button></h4>`
+   +c.steps.map((st,j)=>{const e=exOf(st.ex);return `<div class="line"><span>${e.name}<small>${e.type==='hold'?'버티는 시간':isE?'그 분에 할 횟수':'한 바퀴에 할 횟수'}</small></span>${stp('n',st.n+U(e),e.name,j)}</div>`}).join('')
+   +(isE?'':`<div class="line"><span>세트(바퀴) 수</span>${stp('rounds',c.rounds+'바퀴','바퀴')}</div><div class="line"><span>바퀴 사이 휴식</span>${stp('rest',c.rest+'초','휴식')}</div>`)
+   +`<div class="line"><span>동작 사이 자세 잡기<small>자동은 서기↔엎드리기 8초, 같은 자세 3초</small></span>${mini('tr',[[0,'자동'],[3,'3초'],[5,'5초'],[8,'8초'],[10,'10초']],c.tr||0)}</div>`
+   +`<div class="line"><span>시작 전 자세 잡기</span>${mini('prep',[[3,'3초'],[5,'5초'],[10,'10초']],cfg.prep)}</div>`}
+$('cEdit').addEventListener('click',ev=>{const b=ev.target.closest('button[data-a]');if(!b)return;const c=cOf(),a=b.dataset.a;cSync();
+  const o=cfg.cx[c.id]=cfg.cx[c.id]||{};
+  if(a==='reset'){delete cfg.cx[c.id]}
+  else if(a==='n'){const j=+b.dataset.j,e=exOf(c.steps[j].ex),h=e.type==='hold';o.n=c.steps.map(st=>st.n);o.n[j]=Math.min(h?300:100,Math.max(h?5:1,o.n[j]+(h?5:1)*b.dataset.d))}
+  else if(a==='rounds'){o.rounds=Math.min(10,Math.max(1,c.rounds+ +b.dataset.d))}
+  else if(a==='rest'){o.rest=Math.min(240,Math.max(15,c.rest+15*b.dataset.d))}
+  else if(a==='tr'){o.tr=+b.dataset.v}
+  else if(a==='prep'){cfg.prep=+b.dataset.v}
+  putCfg();renderCombo()});
+function renderCombo(){emSet();cSync();const c=cOf();document.querySelectorAll('#emMin button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===(cfg.em||10)));
   $('clist').innerHTML=COMBOS.map(x=>`<button class="copt" data-id="${x.id}" aria-pressed="${x.id===c.id}"><b>${x.name}${x.rec?'<span class="badge">추천</span>':''}</b><small>${x.desc} · 약 ${Math.round(cEst(x)/60)}분</small><div class="csteps">${x.steps.map((st,i)=>{const e=exOf(st.ex);return (i?'<i>→</i>':'')+`<span>${ICON[e.id]||''}${e.name} ${st.n}${U(e)}</span>`}).join('')}</div></button>`).join('');
   const eb=$('clist').querySelector('[data-id=emom]');if(eb)eb.after(emRow);
-  $('estTime').textContent=`약 ${Math.max(1,Math.round(cEst(c)/60))}분`}
+  cEditUI(c);$('estTime').textContent=`약 ${Math.max(1,Math.round(cEst(c)/60))}분`}
 sel('clist',b=>{if(!b.dataset.id)return;cfg.combo=b.dataset.id;putCfg();renderCombo()});
 sel('emMin',b=>{cfg.em=+b.dataset.v;cfg.combo='emom';putCfg();renderCombo()});
 async function comboSession(c,log){
@@ -610,14 +633,14 @@ async function comboSession(c,log){
   for(let k=1;k<=c.rounds;k++){dots(k,c.rounds);
     for(let j=0;j<c.steps.length;j++){const st=c.steps[j],e=exOf(st.ex),nx=c.steps[j+1];curEx=e;setFig(0);
       nextT(nx?`다음 <b>${exOf(nx.ex).name} ${nx.n}${U(exOf(nx.ex))}</b>`:(k<c.rounds?`다음 <b>휴식 ${c.rest}초</b> 후 ${k+1}바퀴`:'<b>마지막</b>'));
-      if(k>1||j>0){const T=j===0?3:trOf(c.steps[j-1].ex,st.ex);show('준비',T,`${k}바퀴 · ${e.name} ${st.n}${U(e)}`,'var(--mute)');say(j===0?`${k}세트, ${e.name}. 자세 잡으세요.`:`다음, ${e.name}`);
+      if(k>1||j>0){const T=j===0?3:trC(c,c.steps[j-1].ex,st.ex);show('준비',T,`${k}바퀴 · ${e.name} ${st.n}${U(e)}`,'var(--mute)');say(j===0?`${k}세트, ${e.name}. 자세 잡으세요.`:`다음, ${e.name}`);
         if(await wait(T*1000,t=>{const left=Math.ceil(T-t);$('bigN').textContent=left;if(T>3&&left<=3&&left>0){say(word(left),1);beep(700,90)}}))return null}
       const n=await doStep(st,`${k}바퀴`);if(n<0)return null;log(e,n);beep(880,250)}
     if(k<c.rounds&&await rest(c.rest,`${k+1}바퀴 · ${exOf(c.steps[0].ex).name}`)==='abort')return null}
   return true}
 async function runCombo(){
   if(run)return;unlock();try{lock=await navigator.wakeLock.request('screen')}catch(e){}
-  emSet();const c=cOf();run=true;paused=abort=endSet=false;pauseAcc=0;t0=performance.now();setPauseIcon();
+  emSet();cSync();const c=cOf();run=true;paused=abort=endSet=false;pauseAcc=0;t0=performance.now();setPauseIcon();
   $('oTitle').textContent=`조합 · ${c.name}`;$('ov').classList.remove('hide');$('done').classList.add('hide');document.body.style.overflow='hidden';
   $('bSkip').disabled=true;$('bEnd').disabled=false;stopArm=false;$('bStop').textContent='종료';$('bStop').classList.remove('warn');
   tick=setInterval(()=>$('oElapsed').textContent=mmss(elapsed()),500);
