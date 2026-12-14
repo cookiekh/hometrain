@@ -390,8 +390,7 @@ const ICON={
 const EXERCISES=[
  {id:'squat',name:'스쿼트',warm:'맨몸 스쿼트',en:'Squat',ew:'bodyweight squats',tip:'Shake out your legs.',ktip:'다리 가볍게 털어 주세요.',cue:{d:['내려가기','Down','Slowly down'],h:['멈춤','Hold','Hold it'],u:['올라오기','Up','Drive up']},stages:[
   {n:1,name:'기본 스쿼트',load:'무게는 자유롭게, 편한 템포로',d:2,h:0,u:1,reps:15},
-  {n:2,name:'느린 스쿼트',load:'무게는 자유롭게, 천천히 내려가기',d:3,h:0,u:1,reps:15},
-  {n:3,name:'멈춤 스쿼트',load:'무게는 자유롭게, 바닥에서 2초 버티기',d:3,h:2,u:1,reps:12}]},
+  {n:2,name:'멈춤 스쿼트',load:'무게는 자유롭게, 바닥에서 2초 버티기',d:3,h:2,u:1,reps:12}]},
  {id:'calf',name:'카프레이즈',warm:'양발 카프레이즈',ktip:'종아리 가볍게 털어 주세요.',cue:{d:['올리기'],h:['멈춤'],u:['내리기']},stages:[
   {n:1,name:'양발 카프레이즈',load:'벽을 가볍게 짚고, 발끝으로 최대한 높이 올라가기',d:0.5,h:0,u:0.5,reps:20},
   {n:2,name:'느린 카프레이즈',load:'계단 끝에 발 앞쪽만 걸치고, 뒤꿈치를 끝까지 내렸다 올리기',d:1,h:2,u:3,reps:15},
@@ -418,6 +417,9 @@ if(!cfg.voV2){cfg.vo='rec';cfg.voV2=1}
 cfg.spd=1.25;cfg.vo='rec';
 if(old.reps&&!old.per){cfg.per={[cfg.ex]:{stage:old.stage||0,preset:old.preset||'mid',reps:old.reps,sets:old.sets,rest:old.rest,warm:old.warm}}}
 let logs=store.get('sq-log',[]),mine=store.get('sq-mine',[]);
+/* 12-14 느린 스쿼트 삭제: 저장된 스쿼트 단계 번호 옮기기(1→0, 2→1), 한 번만 */
+const sqMig=x=>{if(x&&typeof x.stage==='number'&&x.stage>0)x.stage-=1};
+if(!cfg.sqV2){sqMig(cfg.per&&cfg.per.squat);mine.forEach(m=>{if(m.ex==='squat')sqMig(m)});cfg.sqV2=1;store.set('sq-cfg',cfg);store.set('sq-mine',mine)}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const tsOf=l=>l.ts||(()=>{const [y,m,d]=String(l.date||'').split('.').map(Number);return y?new Date(y,m-1,d,12).getTime():0})();
 logs.forEach(l=>{if(!l.id)l.id=uid();if(!l.ts)l.ts=tsOf(l)});
@@ -592,7 +594,8 @@ function cSync(){if(!cfg.cx||typeof cfg.cx!=='object')cfg.cx={};COMBOS.forEach((
   x.steps.forEach((st,j)=>{const v=o.n&&+o.n[j];st.n=v>0?v:d.steps[j].n});if(!x.emom){x.rounds=+o.rounds>0?+o.rounds:d.rounds;x.rest=+o.rest>0?+o.rest:d.rest}x.tr=[3,5,8,10].includes(+o.tr)?+o.tr:0;
   let t=d.desc.replace(/\d+초 쉬고 \d+바퀴/,`${x.rest}초 쉬고 ${x.rounds}바퀴`);d.steps.forEach((ds,j)=>{const e=exOf(ds.ex);t=t.replace(`${e.name} ${ds.n}${U(e)}`,`${e.name} ${x.steps[j].n}${U(e)}`)});x.desc=t})}
 const trC=(c,a,b)=>c.tr||trOf(a,b);
-const stOf=e=>e.stages[Math.min((cfg.per[e.id]&&cfg.per[e.id].stage)||0,e.stages.length-1)];
+/* 조합에서 스쿼트는 늘 기본 스쿼트 템포(느린·멈춤 템포 안 씀) */
+const stOf=e=>e.id==='squat'?e.stages[0]:e.stages[Math.min((cfg.per[e.id]&&cfg.per[e.id].stage)||0,e.stages.length-1)];
 function cEst(c){if(c.emom)return cfg.prep+c.emom*60;const one=c.steps.reduce((a,st)=>{const e=exOf(st.ex),s=stOf(e);return a+3+(e.type==='hold'?st.n:st.n*(s.d+s.h+s.u+1))},0)+c.steps.reduce((a,st,i)=>a+(i?trC(c,c.steps[i-1].ex,st.ex)-3:0),0);return cfg.prep+c.rounds*one+(c.rounds-1)*c.rest}
 const emRow=$('emRow');
 function emSet(){const x=COMBOS.find(y=>y.id==='emom');x.emom=cfg.em||10;x.name=`하체 EMOM ${x.emom}분`}
@@ -755,7 +758,7 @@ function topLine(i,total,warm){const w=word(i);return w;
 async function rep(e,s,i,total,warm){
   const c=e.cue,full=cfg.talk==='full',D=warm?1.5:s.d,lab=`${i} / ${total}`;
   beep(660,80);vib(40);
-  show(c.d[0],i,warm?'워밍업 · 편한 속도로':`${lab} · ${s.d}초 천천히`,'var(--acc)');
+  show(c.d[0],i,warm?'워밍업 · 편한 속도로':(e.id==='squat'?`${lab} · ${s.d}초`:`${lab} · ${s.d}초 천천히`),'var(--acc)');
   let r=await wait(D*1000,t=>{beep(990,50,.1)},true,[0,1]);if(r)return r;
   if(s.h&&!warm){beep(520,120);vib(40);show(c.h[0],i,`${lab} · 버티기`,'var(--hold)');setFig(1);r=await wait(s.h*1000,()=>beep(990,50,.1),true);if(r)return r}
   beep(1200,80);vib(40);show(c.u[0],i,warm?'워밍업':`${lab} · 힘차게`,'var(--up)');
@@ -858,8 +861,8 @@ $('fImp').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!
     const have=new Map(logs.map(l=>[l.id,l]));let add=0;
     d.workouts.forEach(l=>{if(!l||typeof l!=='object')return;if(!l.id)l.id=uid();if(!l.ts)l.ts=tsOf(l);if(!have.has(l.id))add++;have.set(l.id,l)});
     logs=[...have.values()].sort((a,b)=>tsOf(a)-tsOf(b));store.set('sq-log',logs);
-    if(Array.isArray(d.presets)){const hm=new Map(mine.map(m=>[m.id,m]));d.presets.forEach(m=>{if(m&&m.id)hm.set(m.id,m)});mine=[...hm.values()];store.set('sq-mine',mine)}
-    if(d.settings&&typeof d.settings==='object'&&!run){Object.assign(cfg,JSON.parse(JSON.stringify(d.settings)));cfg.spd=1.25;cfg.vo='rec';if(!EXERCISES.some(e=>e.id===cfg.ex))cfg.ex='squat';store.set('sq-cfg',cfg)}
+    if(Array.isArray(d.presets)){const hm=new Map(mine.map(m=>[m.id,m]));d.presets.forEach(m=>{if(m&&m.id){if(m.ex==='squat'&&!(d.settings&&d.settings.sqV2))sqMig(m);hm.set(m.id,m)}});mine=[...hm.values()];store.set('sq-mine',mine)}
+    if(d.settings&&typeof d.settings==='object'&&!run){Object.assign(cfg,JSON.parse(JSON.stringify(d.settings)));if(!d.settings.sqV2){sqMig(cfg.per&&cfg.per.squat);cfg.sqV2=1}cfg.spd=1.25;cfg.vo='rec';if(!EXERCISES.some(e=>e.id===cfg.ex))cfg.ex='squat';store.set('sq-cfg',cfg)}
     render();alert(`불러왔어요. 새 기록 ${add}개를 더했어요.`)
   }catch(e){alert('홈트 코치 백업 파일이 아니에요.')}};
 async function connect(){
