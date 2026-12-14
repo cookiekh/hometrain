@@ -524,9 +524,9 @@ function sayDev(t){return new Promise(res=>{try{speechSynthesis.cancel();const u
 let tts=null,ttsOff=false,ttsCool=0;
 /* 녹음 음성: voice/index.json(문장 → mp3). 소리 켤 때 미리 받아 두고, 없는 문장만 다른 음성으로 */
 let VI=null,vbuf={},vload=null,vsrc=null,vpack=null;
-fetch('voice/pack.json?v=200').then(r=>r.ok?r.json():null).then(d=>{VI=d}).catch(()=>{});
+fetch('voice/pack.json?v=201').then(r=>r.ok?r.json():null).then(d=>{VI=d}).catch(()=>{});
 function vPreload(){if(vload||!VI||!ac)return;
-  vload=fetch('voice/pack.mp3?v=200').then(r=>r.arrayBuffer()).then(async buf=>{vpack=buf;const list=Object.entries(VI);let i=0;
+  vload=fetch('voice/pack.mp3?v=201').then(r=>r.arrayBuffer()).then(async buf=>{vpack=buf;const list=Object.entries(VI);let i=0;
     const one=async()=>{while(i<list.length){const [t,[o,n]]=list[i++];if(vbuf[t])continue;try{vbuf[t]=await new Promise((ok,no)=>ac.decodeAudioData(buf.slice(o,o+n),ok,no))}catch(e){}}};
     await Promise.all([one(),one(),one(),one()])}).catch(()=>{vload=null})}
 function playRec(t){const b=vbuf[t];if(!b||!ac)return false;try{vsrc&&vsrc.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}const n=ac.createBufferSource(),g=ac.createGain();g.gain.value=1;n.buffer=b;n.playbackRate.value=(cfg.spd||1.25)/1.25;n.connect(g);g.connect(ac.destination);const pr=new Promise(r=>{n.onended=()=>r()});n.start();vsrc=n;return pr}
@@ -634,7 +634,7 @@ async function comboSession(c,log){
   for(let k=1;k<=c.rounds;k++){dots(k,c.rounds);
     for(let j=0;j<c.steps.length;j++){const st=c.steps[j],e=exOf(st.ex),nx=c.steps[j+1];curEx=e;setFig(0);
       nextT(nx?`다음 <b>${exOf(nx.ex).name} ${nx.n}${U(exOf(nx.ex))}</b>`:(k<c.rounds?`다음 <b>휴식 ${c.rest}초</b> 후 ${k+1}바퀴`:'<b>마지막</b>'));
-      if(k>1||j>0){const T=j===0?3:trC(c,c.steps[j-1].ex,st.ex);show('준비',T,`${k}바퀴 · ${e.name} ${st.n}${U(e)}`,'var(--mute)');say(j===0?`${k}세트, ${e.name}. 자세 잡으세요.`:`다음, ${e.name}`);
+      if(k>1||j>0){const T=j===0?(c.tr||3):trC(c,c.steps[j-1].ex,st.ex);show('준비',T,`${k}바퀴 · ${e.name} ${st.n}${U(e)}`,'var(--mute)');say(j===0?`${k}세트, ${e.name}. 자세 잡으세요.`:`다음, ${e.name}`);
         if(await wait(T*1000,t=>{const left=Math.ceil(T-t);$('bigN').textContent=left;if(T>3&&left<=3&&left>0){say(word(left),1);beep(700,90)}}))return null}
       const n=await doStep(st,`${k}바퀴`);if(n<0)return null;log(e,n);beep(880,250)}
     if(k<c.rounds&&await rest(c.rest,`${k+1}바퀴 · ${exOf(c.steps[0].ex).name}`)==='abort')return null}
