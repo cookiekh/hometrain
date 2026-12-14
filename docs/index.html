@@ -526,8 +526,8 @@ let tts=null,ttsOff=false,ttsCool=0;
 let VI=null,vbuf={},vload=null,vsrc=null,vpack=null;
 fetch('voice/pack.json?v=201').then(r=>r.ok?r.json():null).then(d=>{VI=d}).catch(()=>{});
 function vPreload(){if(vload||!VI||!ac)return;
-  vload=fetch('voice/pack.mp3?v=201').then(r=>r.arrayBuffer()).then(async buf=>{vpack=buf;const list=Object.entries(VI);let i=0;
-    const one=async()=>{while(i<list.length){const [t,[o,n]]=list[i++];if(vbuf[t])continue;try{vbuf[t]=await new Promise((ok,no)=>ac.decodeAudioData(buf.slice(o,o+n),ok,no))}catch(e){}}};
+  vload=fetch('voice/pack.mp3?v=201').then(r=>r.arrayBuffer()).then(async buf=>{vpack=buf;/* 파일 앞에 ID3 꼬리표가 붙어 있으면 그 길이만큼 건너뜀 */const h=new Uint8Array(buf,0,10),off=h[0]===73&&h[1]===68&&h[2]===51?10+((h[6]&127)<<21|(h[7]&127)<<14|(h[8]&127)<<7|(h[9]&127)):0;const list=Object.entries(VI);let i=0;
+    const one=async()=>{while(i<list.length){const [t,[o,n]]=list[i++];if(vbuf[t])continue;try{vbuf[t]=await new Promise((ok,no)=>ac.decodeAudioData(buf.slice(o+off,o+off+n),ok,no))}catch(e){}}};
     await Promise.all([one(),one(),one(),one()])}).catch(()=>{vload=null})}
 function playRec(t){const b=vbuf[t];if(!b||!ac)return false;try{vsrc&&vsrc.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}const n=ac.createBufferSource(),g=ac.createGain();g.gain.value=1;n.buffer=b;n.playbackRate.value=(cfg.spd||1.25)/1.25;n.connect(g);g.connect(ac.destination);const pr=new Promise(r=>{n.onended=()=>r()});n.start();vsrc=n;return pr}
 /* 긴 안내가 나오는 동안에는 짧은 숫자·카운트다운을 끼워 넣지 않음(말이 끊기지 않게). 삑 소리는 그대로 */
