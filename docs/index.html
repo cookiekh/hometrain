@@ -534,6 +534,8 @@ function vPreload(){if(vload||!VI||!ac)return;
 function playRec(t){const b=vbuf[t];if(!b||!ac)return false;try{vsrc&&vsrc.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}const n=ac.createBufferSource(),g=ac.createGain();g.gain.value=1;n.buffer=b;n.playbackRate.value=(cfg.spd||1.25)/1.25;n.connect(g);g.connect(ac.destination);const pr=new Promise(r=>{n.onended=()=>r()});n.start();vsrc=n;return pr}
 /* 긴 안내가 나오는 동안에는 짧은 숫자·카운트다운을 끼워 넣지 않음(말이 끊기지 않게). 삑 소리는 그대로 */
 let busyTill=0,sayN=0;
+/* 녹음에 있는 문장을 먼저 고름(없으면 첫 문장을 기기 음성으로) */
+const pk=(...a)=>a.find(t=>VI&&VI[t])||a[0];
 /* 말이 끝나면 풀리는 약속을 돌려줌. 안 끝나도 글자 수로 정한 시간이 지나면 풀림 */
 function say(t,fast){if(!cfg.voice)return Promise.resolve();const now=Date.now();
   if(fast&&now<busyTill)return Promise.resolve();
@@ -623,7 +625,7 @@ sel('clist',b=>{if(!b.dataset.id)return;cfg.combo=b.dataset.id;putCfg();renderCo
 sel('emMin',b=>{cfg.em=+b.dataset.v;cfg.combo='emom';putCfg();renderCombo()});
 async function comboSession(c,log){
   const R=c.emom||c.rounds,first=exOf(c.steps[0].ex);curEx=first;dots(0,R);setFig(0);$('fig').classList.remove('br');
-  nextT(`첫 동작 <b>${first.name} ${c.steps[0].n}${U(first)}</b>`);show('자세 잡기',cfg.prep,c.name,'var(--mute)');say(`${c.name}, ${first.name}. 자세 잡으세요.`);
+  nextT(`첫 동작 <b>${first.name} ${c.steps[0].n}${U(first)}</b>`);show('자세 잡기',cfg.prep,c.name,'var(--mute)');say(pk(`${c.name}, ${first.name}. 자세 잡으세요.`,`${first.name}, 1세트. 자세 잡으세요.`));
   if(await wait(cfg.prep*1000,t=>{const left=cfg.prep-t;$('bigN').textContent=left;if(left<=3&&left>0){say(word(left),1);beep(700,90)}}))return null;
   if(first.type!=='hold'){say('시작',1);if(await wait(600))return null}
   const doStep=async(st,label)=>{const e=exOf(st.ex),s=Object.assign({},stOf(e),st.t||{});curEx=e;setFig(0);$('fig').classList.toggle('br',e.type==='hold');
@@ -632,12 +634,12 @@ async function comboSession(c,log){
   if(c.emom){for(let m=1;m<=c.emom;m++){const st=c.steps[(m-1)%c.steps.length],e=exOf(st.ex),nx=exOf(c.steps[m%c.steps.length].ex),st0=elapsed();curEx=e;dots(m,c.emom);
       nextT(m<c.emom?`다음 <b>${m+1}분 · ${nx.name}</b>`:'<b>마지막 분</b>');if(m>1){show('준비',m,`${m}분 · ${e.name} ${st.n}${U(e)}`,'var(--mute)');say(`${m}분, ${e.name}`);if(await wait(1500))return null}
       const n=await doStep(st,`${m}분`);if(n<0)return null;log(e,n);beep(880,250);
-      if(m<c.emom&&await rest(Math.max(3,60-(elapsed()-st0)),`${m+1}분 · ${nx.name}`)==='abort')return null}
+      if(m<c.emom&&await rest(Math.max(3,60-(elapsed()-st0)),`${m+1}분 · ${nx.name}`,1)==='abort')return null}
     return true}
   for(let k=1;k<=c.rounds;k++){dots(k,c.rounds);
     for(let j=0;j<c.steps.length;j++){const st=c.steps[j],e=exOf(st.ex),nx=c.steps[j+1];curEx=e;setFig(0);
       nextT(nx?`다음 <b>${exOf(nx.ex).name} ${nx.n}${U(exOf(nx.ex))}</b>`:(k<c.rounds?`다음 <b>휴식 ${c.rest}초</b> 후 ${k+1}바퀴`:'<b>마지막</b>'));
-      if(k>1||j>0){const T=j===0?(c.tr||3):trC(c,c.steps[j-1].ex,st.ex);show('준비',T,`${k}바퀴 · ${e.name} ${st.n}${U(e)}`,'var(--mute)');say(j===0?`${k}세트, ${e.name}. 자세 잡으세요.`:`다음, ${e.name}`);
+      if(k>1||j>0){const T=j===0?(c.tr||3):trC(c,c.steps[j-1].ex,st.ex);show('준비',T,`${k}바퀴 · ${e.name} ${st.n}${U(e)}`,'var(--mute)');say(j===0?pk(`${k}세트, ${e.name}. 자세 잡으세요.`,`${k}세트, 자세 잡으세요.`):`다음, ${e.name}`);
         if(await wait(T*1000,t=>{const left=Math.ceil(T-t);$('bigN').textContent=left;if(T>3&&left<=3&&left>0){say(word(left),1);beep(700,90)}}))return null}
       const n=await doStep(st,`${k}바퀴`);if(n<0)return null;log(e,n);beep(880,250)}
     if(k<c.rounds&&await rest(c.rest,`${k+1}바퀴 · ${exOf(c.steps[0].ex).name}`)==='abort')return null}
@@ -774,10 +776,10 @@ async function holdSet(e,sec,warm,label){
   if(r==='abort')return -1;if(r==='end'){say(`${got}초`,1);return got}
   say(warm?'워밍업 끝':'좋아요, 끝',1);vib([80,60,80]);return sec;
 }
-async function rest(sec,next){
+async function rest(sec,next,quiet){
   inRest=true;skipRest=false;$('bSkip').disabled=false;$('bEnd').disabled=true;
   show('휴식',sec,'숨 고르기','var(--up)');nextT(`다음 <b>${next}</b>`);
-  say(cfg.talk==='full'?`수고했어요. ${sec}초 쉬면서 숨 고르세요.`:`휴식 ${sec}초`);vib([60,60,60]);
+  say(quiet?'수고했어요.':cfg.talk==='full'?`수고했어요. ${sec}초 쉬면서 숨 고르세요.`:`휴식 ${sec}초`);vib([60,60,60]);
   const r=await wait(sec*1000,t=>{const left=sec-t;$('bigN').textContent=left;if(cfg.talk==='full'&&left===30&&sec>45)say(`30초 남았어요. ${(curEx||EX()).ktip}`);if(left===10)say('10초 남았어요. 자세 잡으세요.');if(left<=3&&left>0){beep(700,90);vib(30)}});
   inRest=false;$('bSkip').disabled=true;$('bEnd').disabled=false;return r;
 }
